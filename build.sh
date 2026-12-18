@@ -44,8 +44,12 @@ entries = json.load(sys.stdin)["devices"]
 candidates = [(tuple(int(v) for v in key.split("iOS-")[-1].split("-")), dev["name"] == "iPhone 17", dev["udid"])
               for key, devices in entries.items() if "iOS-" in key
               for dev in devices if dev["name"].startswith("iPhone") and dev["isAvailable"]]
-print(max(candidates)[2])')"
+import os
+major = int(os.environ.get("TEST_IOS_MAJOR", "18"))
+preferred = [row for row in candidates if row[0][0] == major]
+print(max(preferred or candidates)[2])')"
 echo "Starting simulator $device"
+xcrun simctl list devices available | grep -F "$device"
 "${build[@]}" -configuration Debug -destination 'generic/platform=iOS Simulator' build
 echo 'Simulator build ready'
 xcrun simctl boot "$device"

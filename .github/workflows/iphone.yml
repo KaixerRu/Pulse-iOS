@@ -17,7 +17,7 @@ permissions:
 jobs:
   iphone:
     if: github.repository == 'KaixerRu/Pulse-iOS' && github.event.repository.private == false && github.ref == 'refs/heads/feat/ios-iphone'
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 12
     steps:
       - name: Fetch this public commit
@@ -27,7 +27,10 @@ jobs:
           git checkout -q --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Check links, compile device app and verify IPA
-        run: bash build.sh "$RUNNER_TEMP/iphone"
+        run: |
+          sdk=$(python3 -c 'import glob,re; print(max(glob.glob("/Applications/Xcode_26.*.app"), key=lambda s: list(map(int, re.findall(r"[0-9]+",s))), default=""))')
+          if [[ -n "$sdk" ]]; then export DEVELOPER_DIR="$sdk/Contents/Developer"; fi
+          bash build.sh "$RUNNER_TEMP/iphone"
       - name: Publish the unsigned test package
         env:
           GH_TOKEN: ${{ github.token }}
@@ -48,4 +51,8 @@ jobs:
         timeout-minutes: 7
         env:
           SIMULATOR_ONLY: "1"
-        run: bash build.sh
+        run: |
+          if [[ -d /Applications/Xcode_16.4.app ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer
+          fi
+          bash build.sh
