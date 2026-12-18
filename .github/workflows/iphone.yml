@@ -26,9 +26,7 @@ jobs:
           git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git checkout -q --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Check policies, build for arm64, launch on a simulated iPhone
-        env:
-          CHECK_SIMULATOR: "1"
+      - name: Check links, compile device app and verify IPA
         run: bash build.sh "$RUNNER_TEMP/iphone"
       - name: Publish the unsigned test package
         env:
@@ -38,7 +36,16 @@ jobs:
           ipa="$(echo Pulse-*-unsigned.ipa)"
           version="${ipa#Pulse-}"
           version="${version%-unsigned.ipa}"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Test package $version already exists. Keeping the original files."
+            exit 0
+          fi
           gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Пульс $version · iPhone" --prerelease \
             --notes "Тестовая версия для iPhone с iOS 16 или новее. IPA без подписи, перед установкой его нужно подписать своей учётной записью Apple. Инструкция есть в README. Для работы нужен интернет." \
             "$ipa" "$ipa.sha256"
+      - name: Launch on an iPhone simulator and check the login form
+        timeout-minutes: 7
+        env:
+          SIMULATOR_ONLY: "1"
+        run: bash build.sh

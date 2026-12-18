@@ -5,12 +5,13 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/pulse-ios.XXXXXXXX")"
 out="${1:-$work/out}"
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
+build=(xcodebuild -quiet -project Pulse.xcodeproj -scheme Pulse -derivedDataPath "$work/build")
 xcodebuild -version
+if [[ "${SIMULATOR_ONLY:-0}" != 1 ]]; then
 plutil -lint Pulse/Info.plist Pulse/PrivacyInfo.xcprivacy
 xcrun --sdk macosx swiftc Pulse/PulsePolicy.swift Tests/PolicyChecks.swift -o "$work/check"
 "$work/check"
 
-build=(xcodebuild -quiet -project Pulse.xcodeproj -scheme Pulse -derivedDataPath "$work/build")
 "${build[@]}" -configuration Release -destination 'generic/platform=iOS' \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 app="$work/build/Build/Products/Release-iphoneos/Pulse.app"
@@ -34,6 +35,7 @@ ditto "$app" "$work/Payload/Pulse.app"
 )
 printf 'IPA saved to %s\n' "$out"
 if [[ "${CHECK_SIMULATOR:-0}" != 1 ]]; then exit 0; fi
+fi
 
 # Use a fresh, disposable iPhone simulator on the hosted Mac. No account or test data.
 device="$(xcrun simctl list devices available --json | python3 -c '
@@ -44,12 +46,14 @@ candidates = [(tuple(int(v) for v in key.split("iOS-")[-1].split("-")), dev["nam
               for dev in devices if dev["name"].startswith("iPhone") and dev["isAvailable"]]
 print(max(candidates)[2])')"
 echo "Starting simulator $device"
+"${build[@]}" -configuration Debug -destination 'generic/platform=iOS Simulator' build
+echo 'Simulator build ready'
 xcrun simctl boot "$device"
 trap 'xcrun simctl shutdown "$device" || true' EXIT
-"${build[@]}" -configuration Debug -destination 'generic/platform=iOS Simulator' build
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$work/build/Build/Products/Debug-iphonesimulator/Pulse.app"
-launch="$(xcrun simctl launch --stdout="$work/launch.txt" "$device" ru.pulsetrack.app --check-entry)"
+xcrun simctl launch --stdout="$work/launch.txt" "$device" ru.pulsetrack.app --check-entry > "$work/process.txt"
+launch="$(head -n 1 "$work/process.txt")"
 echo "$launch"
 pid="${launch##* }"
 for i in {1..60}; do
