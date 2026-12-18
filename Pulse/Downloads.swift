@@ -36,7 +36,7 @@ final class Downloads: NSObject, WKDownloadDelegate {
             Task { @MainActor in
                 guard let self, let download, download === self.active, count > self.limit else { return }
                 self.reset()
-                download.cancel { _ in }
+                _ = await download.cancel()
                 self.notice("Можно сохранить файл размером до 24 МБ.")
             }
         }

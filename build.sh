@@ -19,7 +19,7 @@ test -s "$app/Assets.car"
 test -s "$app/PrivacyInfo.xcprivacy"
 test ! -e "$app/embedded.mobileprovision"
 test ! -e "$app/_CodeSignature"
-xcrun lipo -verify_arch arm64 "$app/Pulse"
+xcrun lipo "$app/Pulse" -verify_arch arm64
 plutil -extract CFBundleIdentifier raw "$app/Info.plist" | grep -Fx ru.pulsetrack.app
 plutil -extract DTPlatformName raw "$app/Info.plist" | grep -Fx iphoneos
 version="$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")"
