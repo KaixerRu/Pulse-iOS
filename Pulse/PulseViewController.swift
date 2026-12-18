@@ -158,8 +158,7 @@ final class PulseViewController: UIViewController, WKNavigationDelegate, WKUIDel
     private func failure(_ text: String) {
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("--check-entry") {
-            print("PULSE_CONNECTION_SCREEN")
-            fflush(stdout)
+            reportProbe("PULSE_CONNECTION_SCREEN")
         }
         #endif
         pendingRetry?.cancel()
@@ -219,16 +218,24 @@ final class PulseViewController: UIViewController, WKNavigationDelegate, WKUIDel
     }
 
     #if DEBUG && targetEnvironment(simulator)
+    // The host reads only this status from the disposable simulator's data container.
+    private func reportProbe(_ value: String) {
+        let container = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        let target = container.appendingPathComponent("Library/Caches/entry-status.txt")
+        try? value.write(to: target, atomically: true, encoding: .utf8)
+    }
+
     private func probeEntry(attempts: Int) {
         let query = "Boolean(document.querySelector('form input[type=password]') && document.querySelector('form button[type=submit]'))"
         web.evaluateJavaScript(query) { [weak self] value, _ in
             if value as? Bool == true {
-                print("PULSE_FORM_READY")
-                fflush(stdout)
+                self?.reportProbe("PULSE_FORM_READY")
             } else if attempts > 1 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     self?.probeEntry(attempts: attempts - 1)
                 }
+            } else {
+                self?.reportProbe("PULSE_PAGE_WITHOUT_FORM")
             }
         }
     }

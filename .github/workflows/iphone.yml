@@ -18,7 +18,7 @@ jobs:
   iphone:
     if: github.repository == 'KaixerRu/Pulse-iOS' && github.event.repository.private == false && github.ref == 'refs/heads/feat/ios-iphone'
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - name: Fetch this public commit
         run: |
@@ -48,7 +48,7 @@ jobs:
             --notes "Тестовая версия для iPhone с iOS 16 или новее. IPA без подписи, перед установкой его нужно подписать своей учётной записью Apple. Инструкция есть в README. Для работы нужен интернет." \
             "$ipa" "$ipa.sha256"
       - name: Launch on an iPhone simulator and check the login form
-        timeout-minutes: 7
+        timeout-minutes: 12
         env:
           SIMULATOR_ONLY: "1"
         run: |

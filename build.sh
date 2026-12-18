@@ -56,20 +56,28 @@ xcrun simctl boot "$device"
 trap 'xcrun simctl shutdown "$device" || true' EXIT
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$work/build/Build/Products/Debug-iphonesimulator/Pulse.app"
-xcrun simctl launch --stdout="$work/launch.txt" "$device" ru.pulsetrack.app --check-entry > "$work/process.txt"
+container="$(xcrun simctl get_app_container "$device" ru.pulsetrack.app data)"
+status="$container/Library/Caches/entry-status.txt"
+xcrun simctl launch "$device" ru.pulsetrack.app --check-entry > "$work/process.txt"
 launch="$(head -n 1 "$work/process.txt")"
 echo "$launch"
 pid="${launch##* }"
 for i in {1..60}; do
   sleep 1
   kill -0 "$pid"
-  if grep -q '^PULSE_FORM_READY' "$work/launch.txt"; then
+  if [[ ! -s "$status" ]]; then continue; fi
+  if grep -qx 'PULSE_FORM_READY' "$status"; then
     echo 'Verified registration form in the simulator'
     exit 0
   fi
-  if grep -q '^PULSE_CONNECTION_SCREEN' "$work/launch.txt"; then
+  if grep -qx 'PULSE_CONNECTION_SCREEN' "$status"; then
     echo '::warning::Simulator reached the retry screen. Check site connectivity.'
     exit 0
   fi
+  if grep -qx 'PULSE_PAGE_WITHOUT_FORM' "$status"; then
+    echo '::warning::Simulator received a web page but no account form was detected.'
+    exit 0
+  fi
 done
-echo '::warning::The app is running but the website form could not be verified.'
+echo '::error::Simulator did not report a status for the entry screen.'
+exit 1
