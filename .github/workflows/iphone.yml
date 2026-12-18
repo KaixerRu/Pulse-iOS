@@ -1,0 +1,44 @@
+name: iPhone
+
+on:
+  push:
+    branches: [feat/ios-iphone]
+    paths:
+      - 'Pulse/**'
+      - 'Pulse.xcodeproj/**'
+      - 'Tests/**'
+      - 'build.sh'
+      - '.github/workflows/iphone.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  iphone:
+    if: github.repository == 'KaixerRu/Pulse-iOS' && github.event.repository.private == false && github.ref == 'refs/heads/feat/ios-iphone'
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - name: Fetch this public commit
+        run: |
+          git init -q
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Check policies, build for arm64, launch on a simulated iPhone
+        env:
+          CHECK_SIMULATOR: "1"
+        run: bash build.sh "$RUNNER_TEMP/iphone"
+      - name: Publish the unsigned test package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/iphone"
+          ipa="$(echo Pulse-*-unsigned.ipa)"
+          version="${ipa#Pulse-}"
+          version="${version%-unsigned.ipa}"
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Пульс $version · iPhone" --prerelease \
+            --notes "Тестовая версия для iPhone с iOS 16 или новее. IPA без подписи, перед установкой его нужно подписать своей учётной записью Apple. Инструкция есть в README. Для работы нужен интернет." \
+            "$ipa" "$ipa.sha256"
